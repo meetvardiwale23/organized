@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lyrics Organizer – गीत-संग्रह</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&family=Tiro+Devanagari+Marathi:ital@0;1&family=Hanken+Grotesk:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* ---------- tokens: edit these first ---------- */
+:root{
+  --red:#8a1414;        /* sindoor – page */
+  --red-deep:#580a0c;   /* shadowed red – panels */
+  --red-lift:#a31c1a;   /* raised red – hover */
+  --yellow:#ffd23f;     /* haldi – all text */
+  --yellow-soft:#e9bd3a;/* muted text */
+  --paper:#ffe9a8;      /* song-card paper */
+  --ink:#4a0709;        /* text on paper */
+  --serif:'Fraunces',Georgia,serif;
+  --deva:'Tiro Devanagari Marathi','Noto Serif Devanagari',serif;
+  --sans:'Hanken Grotesk',system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{background:var(--red);color:var(--yellow);font:17px/1.65 var(--serif);min-height:100vh;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");}
+a{color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--yellow);outline-offset:3px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 28px}
+
+/* ---------- masthead ---------- */
+header{padding:22px 0;border-bottom:2px solid var(--yellow)}
+header .wrap{display:flex;align-items:baseline;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.mark{font-family:var(--deva);font-size:28px;text-decoration:none}
+.mark small{font:italic 400 15px var(--serif);margin-left:10px;color:var(--yellow-soft)}
+nav{display:flex;gap:26px;font:600 15px var(--sans)}
+nav a{text-decoration:none;padding-bottom:2px;background:linear-gradient(var(--yellow),var(--yellow)) 0 100%/0 2px no-repeat;transition:background-size .25s}
+nav a:hover{background-size:100% 2px}
+
+/* ---------- hero ---------- */
+.hero{display:grid;grid-template-columns:1.15fr .85fr;gap:56px;padding:72px 0 56px;align-items:center}
+.hero h1{font-weight:700;font-size:clamp(44px,7vw,92px);line-height:.98;letter-spacing:-.02em;font-variation-settings:"opsz" 144}
+.hero h1 em{font-style:italic;font-weight:400}
+.hero .deva{font:400 clamp(22px,3vw,32px)/1.4 var(--deva);margin:26px 0 8px;color:var(--yellow-soft)}
+.hero p.lede{max-width:46ch;font-size:19px}
+.finder{margin-top:34px;position:relative;max-width:520px}
+.finder input{width:100%;padding:16px 20px 16px 52px;background:var(--red-deep);border:2px solid var(--yellow);border-radius:999px 999px 999px 8px;font-size:18px}
+.finder input::placeholder{color:var(--yellow-soft);font-style:italic}
+.finder svg{position:absolute;left:18px;top:17px}
+#hits{position:absolute;left:0;right:0;top:calc(100% + 8px);background:var(--paper);color:var(--ink);border-radius:6px 22px 6px 22px;box-shadow:6px 6px 0 var(--red-deep);z-index:5;overflow:hidden}
+#hits button{display:block;width:100%;text-align:left;padding:11px 20px;background:none;border:0;border-bottom:1px dashed #c9a34a;cursor:pointer}
+#hits button:hover{background:#ffd966}
+#hits button:last-child{border:0}
+#hits span{font:600 13px var(--sans);opacity:.7;margin-left:8px}
+
+/* index-card stack: the "Genre, Subject, Language" idea made physical */
+.stack{position:relative;height:420px}
+.card{position:absolute;width:78%;padding:22px 26px 26px;background:var(--paper);color:var(--ink);border-radius:4px 28px 4px 28px;box-shadow:8px 8px 0 var(--red-deep);transition:transform .35s cubic-bezier(.3,1.4,.5,1)}
+.card h3{font:700 26px var(--serif);line-height:1.1}
+.card p{font:italic 400 16px var(--serif);margin-top:4px}
+.card .deva{font:400 30px var(--deva);position:absolute;right:20px;top:14px;opacity:.85}
+.c1{top:0;left:0;transform:rotate(-4deg)}
+.c2{top:130px;left:16%;transform:rotate(2.5deg)}
+.c3{top:262px;left:4%;transform:rotate(-1.5deg)}
+.stack:hover .c1{transform:rotate(-7deg) translate(-10px,-6px)}
+.stack:hover .c3{transform:rotate(-4deg) translate(-6px,10px)}
+.card::after{content:"";position:absolute;left:26px;right:26px;bottom:14px;height:6px;background:radial-gradient(circle,var(--red) 38%,transparent 42%) 0 0/14px 6px repeat-x}
+
+/* hand-drawn divider */
+.rule{display:block;width:100%;height:24px;margin:0 auto}
+
+/* ---------- browse ---------- */
+section{padding:64px 0}
+h2{font:700 clamp(32px,4.5vw,52px)/1.05 var(--serif);letter-spacing:-.015em}
+h2 .deva{font:400 .62em var(--deva);margin-left:14px;color:var(--yellow-soft)}
+.intro{max-width:52ch;margin:14px 0 34px;color:var(--yellow-soft)}
+.shelves{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-bottom:38px}
+.shelf{background:var(--red-deep);padding:22px;border-radius:30px 6px 30px 6px;border:2px solid var(--yellow)}
+.shelf h3{font:italic 400 20px var(--serif);margin-bottom:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:5px 14px;border:1.5px solid var(--yellow);border-radius:999px;background:none;cursor:pointer;font:600 14px var(--sans);transition:background .15s,transform .15s}
+.chip:hover{background:var(--red-lift);transform:rotate(-2deg)}
+.chip[aria-pressed=true]{background:var(--yellow);color:var(--ink)}
+
+.shelf h3{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.shelf h3 input{width:100%;padding:2px 10px;background:var(--red);border:1.5px solid var(--yellow);border-radius:8px;font:italic 400 20px var(--serif)}
+.ren{background:none;border:0;font:600 12.5px var(--sans);text-decoration:underline;cursor:pointer;opacity:.7;flex:none}
+.ren:hover{opacity:1}
+.adder{display:inline-block}
+.adder input{width:118px;padding:5px 12px;border:1.5px dashed var(--yellow);border-radius:999px;background:none;font:600 14px var(--sans)}
+.adder input::placeholder{color:var(--yellow-soft)}
+.adder input:focus{width:170px;background:var(--red-lift);border-style:solid}
+.status{font-style:italic;margin-bottom:20px;min-height:1.6em}
+.status button{background:none;border:0;text-decoration:underline;cursor:pointer;margin-left:6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:30px 26px}
+.song{background:var(--paper);color:var(--ink);padding:22px 22px 20px;text-align:left;border:0;cursor:pointer;border-radius:4px 22px 4px 22px;box-shadow:6px 6px 0 var(--red-deep);transition:transform .2s,box-shadow .2s;display:flex;flex-direction:column;gap:10px;min-height:190px}
+.song:nth-child(3n+1){transform:rotate(-.8deg)}
+.song:nth-child(3n+2){transform:rotate(.6deg)}
+.song:hover{transform:rotate(0) translateY(-5px);box-shadow:9px 11px 0 var(--red-deep)}
+.song b{font:700 22px/1.15 var(--serif)}
+.song .dv{font:400 18px var(--deva);opacity:.8}
+.song .tags{margin-top:auto;display:flex;flex-wrap:wrap;gap:6px}
+.tag{font:600 12.5px var(--sans);padding:2px 10px;border-radius:999px;border:1.5px solid var(--ink)}
+.tag.d{background:var(--ink);color:var(--paper)}
+.empty{grid-column:1/-1;padding:40px;border:2px dashed var(--yellow);border-radius:20px;text-align:center}
+
+/* ---------- add song ---------- */
+.desk{display:grid;grid-template-columns:.8fr 1.2fr;gap:48px;align-items:start}
+.desk aside p{margin-bottom:16px;color:var(--yellow-soft)}
+form{background:var(--paper);color:var(--ink);padding:30px;border-radius:6px 34px 6px 34px;box-shadow:10px 10px 0 var(--red-deep);display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+form .full{grid-column:1/-1}
+label{display:block;font:600 14px var(--sans)}
+label input,label select,label textarea{display:block;width:100%;margin-top:5px;padding:10px 12px;background:#fff6d4;border:0;border-bottom:2.5px solid var(--ink);border-radius:3px 3px 0 0;font:400 17px var(--serif)}
+textarea{min-height:160px;resize:vertical;line-height:1.7}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{padding:12px 24px;border:2px solid var(--ink);border-radius:999px 999px 999px 6px;background:var(--ink);color:var(--paper);font:600 16px var(--sans);cursor:pointer;transition:transform .15s}
+.btn:hover{transform:translate(-2px,-2px) rotate(-1deg)}
+.btn.alt{background:none;color:var(--ink)}
+.note{font:italic 400 15px var(--serif)}
+
+/* ---------- path (roadmap) ---------- */
+.path{list-style:none;padding:0;margin-top:34px;position:relative;display:grid;grid-template-columns:repeat(5,1fr);gap:18px}
+.path::before{content:"";position:absolute;left:0;right:0;top:13px;border-top:3px dashed var(--yellow-soft)}
+.path li{position:relative;padding-top:42px;font-size:16px}
+.path li::before{content:"";position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;border:3px solid var(--yellow);background:var(--red)}
+.path li.done::before{background:var(--yellow)}
+.path li.now::before{background:radial-gradient(circle,var(--yellow) 35%,var(--red) 40%)}
+.path b{display:block;font-size:19px}
+.path span{color:var(--yellow-soft);font-size:15px;line-height:1.45;display:block;margin-top:4px}
+
+footer{border-top:2px solid var(--yellow);padding:40px 0 56px;text-align:center}
+footer .deva{font:400 28px var(--deva)}
+footer p{color:var(--yellow-soft);font-style:italic;margin-top:8px}
+
+/* ---------- song dialog ---------- */
+dialog{margin:auto;width:min(680px,92vw);max-height:88vh;overflow:auto;border:0;padding:0;background:var(--paper);color:var(--ink);border-radius:6px 40px 6px 40px;box-shadow:12px 12px 0 var(--red-deep)}
+dialog::backdrop{background:rgba(60,4,6,.82)}
+dialog[open]{animation:unfold .35s cubic-bezier(.3,1.3,.5,1)}
+@keyframes unfold{from{transform:scale(.92) rotate(-2deg);opacity:0}}
+.sheet{padding:38px 40px 36px}
+.sheet h3{font:700 34px/1.1 var(--serif)}
+.sheet .tags{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 22px}
+.lyrics{white-space:pre-line;font:400 20px/1.9 var(--deva);padding:22px 26px;background:#fff3c4;border-left:5px solid var(--red);border-radius:2px 18px 18px 2px}
+.sheet .row{margin-top:22px}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--yellow);color:var(--ink);padding:12px 26px;border-radius:999px;font:600 15px var(--sans);box-shadow:5px 5px 0 var(--red-deep);z-index:20}
+
+@media(max-width:860px){
+  .hero,.desk{grid-template-columns:1fr;gap:36px}
+  .shelves{grid-template-columns:1fr}
+  .stack{height:380px;max-width:420px}
+  .path{grid-template-columns:1fr;gap:22px;padding-left:12px}
+  .path::before{left:26px;right:auto;top:0;bottom:0;border-top:0;border-left:3px dashed var(--yellow-soft)}
+  .path li{padding:2px 0 0 52px}
+  form{grid-template-columns:1fr}
+  .sheet{padding:28px 24px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <a class="mark" href="#top">गीत-संग्रह<small>Lyrics Organizer</small></a>
+    <nav aria-label="Main">
+      <a href="#browse">Browse</a>
+      <a href="#add">Add a song</a>
+      <a href="#path">What's next</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+<div class="wrap">
+  <div class="hero">
+    <div>
+      <h1>A songbook<br>that <em>remembers</em><br>every verse.</h1>
+      <p class="deva">अभंग, भजन, भावगीत &mdash; सगळं एका ठिकाणी</p>
+      <p class="lede">Keep any kind of song in order: by genre, by subject, by language. Start with devotional music, then add whatever your collection needs.</p>
+      <div class="finder">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
+        <input id="q" type="search" placeholder="Search a title, subject or language…" aria-label="Search songs" autocomplete="off">
+        <div id="hits" hidden></div>
+      </div>
+    </div>
+    <div class="stack" aria-hidden="true">
+      <div class="card c1"><span class="deva">अ</span><h3 data-l="genre">Genre</h3><p>Abhang, Bhajan, Ghazal, Lavani…</p></div>
+      <div class="card c2"><span class="deva">वि</span><h3 data-l="subject">Subject</h3><p>A deity, a character, an artist, a theme…</p></div>
+      <div class="card c3"><span class="deva">म</span><h3 data-l="language">Language</h3><p>Marathi, Hindi, or any you add…</p></div>
+    </div>
+  </div>
+  <svg class="rule" viewBox="0 0 1000 24" preserveAspectRatio="none" aria-hidden="true"><path d="M2 14 C 90 4, 160 22, 260 12 S 430 6, 520 14 S 700 22, 780 11 S 930 6, 998 13" fill="none" stroke="#ffd23f" stroke-width="3" stroke-linecap="round"/></svg>
+</div>
+
+<section id="browse">
+  <div class="wrap">
+    <h2>Browse the shelves<span class="deva">शोधा</span></h2>
+    <p class="intro">Choose any combination. Each shelf narrows the songs below. Type in the dashed box at the end of a shelf to add your own, and use Rename to call a shelf something else.</p>
+    <div class="shelves" id="shelves"></div>
+    <p class="status" id="status" aria-live="polite"></p>
+    <div class="grid" id="grid"></div>
+  </div>
+</section>
+
+<section id="add" style="padding-top:24px">
+  <div class="wrap desk">
+    <aside>
+      <h2>Add a song<span class="deva">नवे गीत</span></h2>
+      <p style="margin-top:18px">Type a title and press <b>Find lyrics</b> to search sources like SaReGaMa and LyricsMint. Check the text, pick its shelves, then save.</p>
+      <p>Not on the list? Choose <b>+ New…</b> in any menu. Your songs and shelves are kept in this browser until you connect the API.</p>
+    </aside>
+    <form id="f">
+      <label class="full">Title<input id="t" required placeholder="e.g. Sundar te dhyan"></label>
+      <label><span data-l="genre">Genre</span><select id="sg" required></select><input class="newin" hidden placeholder="Name it, press Enter"></label>
+      <label><span data-l="subject">Subject</span><select id="ss"></select><input class="newin" hidden placeholder="Name it, press Enter"></label>
+      <label><span data-l="language">Language</span><select id="sl" required></select><input class="newin" hidden placeholder="Name it, press Enter"></label>
+      <label class="full">Lyrics<textarea id="ly" required placeholder="Paste or type the lyrics here"></textarea></label>
+      <div class="row full">
+        <button class="btn" type="submit">Save song</button>
+        <button class="btn alt" type="button" id="find">Find lyrics</button>
+        <span class="note" id="fnote"></span>
+      </div>
+    </form>
+  </div>
+</section>
+
+<section id="path">
+  <div class="wrap">
+    <h2>The road so far<span class="deva">वाटचाल</span></h2>
+    <ol class="path">
+      <li class="done"><b>Foundation</b><span>Songs, categories, search, lyrics scraper, image upload, installable app.</span></li>
+      <li class="now"><b>Polish</b><span>Light and dark theme, deeper filters, kinder loading and error states.</span></li>
+      <li><b>Your own shelf</b><span>Accounts, favourites, personal collections.</span></li>
+      <li><b>Together</b><span>Share songs, add comments, credit contributors.</span></li>
+      <li><b>Anywhere</b><span>Full offline use, sync, a native app.</span></li>
+    </ol>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="deva">॥ जय हरी विठ्ठल ॥</div>
+    <p>Made to keep our devotional music alive, and easy to find.</p>
+  </div>
+</footer>
+
+<dialog id="dlg" aria-labelledby="dt"><div class="sheet">
+  <h3 id="dt"></h3>
+  <div class="tags" id="dtags"></div>
+  <div class="lyrics" id="dly"></div>
+  <div class="row"><button class="btn" id="cp">Copy lyrics</button><button class="btn alt" id="cl">Close</button></div>
+</div></dialog>
+
+<script>
+/* ---------- data: swap for fetch('/api/...') when wired up ---------- */
+const KEY='lyrics-organizer-v2';
+const K=['genre','subject','language'];
+const PLACEHOLDER="Lyrics appear here.\nPaste them in, or fetch them from the web.";
+let LABELS={genre:'Genre',subject:'Subject',language:'Language'};
+let CATS={
+  genre:["Abhang","Bhajan","Bhavgeet","Natya Sangeet","Bollywood"],
+  subject:["Vitthal","Krishna","Ganesh","Shiva","Devi","Hanuman","Rama","Dattatreya"],
+  language:["Marathi","Hindi","Sanskrit","English","Gujarati","Kannada","Tamil","Telugu"]
+};
+let songs=[
+ {id:1,title:"Sundar te dhyan",dv:"सुंदर ते ध्यान",genre:"Abhang",subject:"Vitthal",language:"Marathi"},
+ {id:2,title:"Ganpati aarti",dv:"गणपती आरती",genre:"Bhajan",subject:"Ganesh",language:"Marathi"},
+ {id:3,title:"Achyutam keshavam",dv:"अच्युतम् केशवम्",genre:"Bhajan",subject:"Krishna",language:"Sanskrit"},
+ {id:4,title:"Hanuman chalisa",dv:"हनुमान चालीसा",genre:"Bhajan",subject:"Hanuman",language:"Hindi"},
+ {id:5,title:"Om namah shivaya",dv:"ॐ नमः शिवाय",genre:"Bhajan",subject:"Shiva",language:"Sanskrit"},
+ {id:6,title:"Datta digambara",dv:"दत्त दिगंबरा",genre:"Bhajan",subject:"Dattatreya",language:"Marathi"},
+ {id:7,title:"Ambe maa ni aarti",dv:"",genre:"Bhajan",subject:"Devi",language:"Gujarati"}
+].map(s=>({lyrics:PLACEHOLDER,...s}));
+/* everything you add is kept in this browser; replace with your API later */
+try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.CATS&&d.songs){CATS=d.CATS;LABELS=d.LABELS;songs=d.songs}}catch{}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({CATS,LABELS,songs}))}catch{}};
+const sel={genre:null,subject:null,language:null};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const IDS={genre:'sg',subject:'ss',language:'sl'};
+
+/* add a value to a shelf; returns the stored spelling (no duplicates) */
+function add(k,v){
+  const found=CATS[k].find(x=>x.toLowerCase()===v.toLowerCase());
+  if(found)return found;
+  CATS[k].push(v);return v;
+}
+
+/* ---------- shelves ---------- */
+function shelves(){
+  $('#shelves').innerHTML=K.map(k=>`
+    <div class="shelf">
+      <h3><span>${esc(LABELS[k])}</span><button class="ren" data-k="${k}" type="button" title="Rename this shelf">Rename</button></h3>
+      <div class="chips">
+        ${CATS[k].map(n=>`<button class="chip" type="button" data-k="${k}" data-n="${esc(n)}" aria-pressed="${sel[k]===n}">${esc(n)}</button>`).join('')}
+        <form class="adder" data-k="${k}"><input placeholder="+ Add new" aria-label="Add to ${esc(LABELS[k])}" maxlength="40"></form>
+      </div>
+    </div>`).join('');
+}
+$('#shelves').onclick=e=>{
+  const c=e.target.closest('.chip');
+  if(c){const k=c.dataset.k,n=c.dataset.n;sel[k]=sel[k]===n?null:n;shelves();render();return}
+  const r=e.target.closest('.ren');
+  if(r){
+    const k=r.dataset.k,sp=r.previousElementSibling,i=document.createElement('input');
+    i.value=LABELS[k];i.maxLength=24;i.setAttribute('aria-label','Shelf name');
+    sp.replaceWith(i);r.hidden=true;i.focus();i.select();
+    const fin=ok=>{const v=i.value.trim();if(ok&&v)LABELS[k]=v;refresh()};
+    i.onkeydown=ev=>{if(ev.key==='Enter')fin(true);if(ev.key==='Escape')fin(false)};
+    i.onblur=()=>fin(true);
+  }
+};
+$('#shelves').addEventListener('submit',e=>{
+  e.preventDefault();
+  const f=e.target,k=f.dataset.k,v=f.firstElementChild.value.trim();
+  if(!v)return;
+  const had=CATS[k].some(x=>x.toLowerCase()===v.toLowerCase());
+  add(k,v);refresh();
+  toast(had?`${v} is already on the ${LABELS[k]} shelf`:`Added ${v} to ${LABELS[k]}`);
+  const next=document.querySelector(`.adder[data-k="${k}"] input`);if(next)next.focus();
+});
+
+/* ---------- form selects with "+ New…" ---------- */
+function fillSelects(){
+  K.forEach(k=>{
+    const s=$('#'+IDS[k]),keep=s.value;
+    s.innerHTML=(k==='subject'?'<option value="">None</option>':'')+CATS[k].map(n=>`<option>${esc(n)}</option>`).join('')+'<option value="__new">+ New…</option>';
+    if([...s.options].some(o=>o.value===keep&&keep!=='__new'))s.value=keep;
+  });
+}
+K.forEach(k=>{
+  const s=$('#'+IDS[k]),n=s.nextElementSibling;
+  s.onchange=()=>{if(s.value==='__new'){s.hidden=true;n.hidden=false;n.focus()}};
+  n.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();n.blur()}if(e.key==='Escape'){n.value='';n.blur()}};
+  n.onblur=()=>{
+    const v=n.value.trim();n.hidden=true;n.value='';s.hidden=false;
+    if(v){const got=add(k,v);refresh();s.value=got}
+    else s.value=k==='subject'?'':(CATS[k][0]||'');
+  };
+});
+
+/* ---------- grid ---------- */
+function render(){
+  const list=songs.filter(s=>K.every(k=>!sel[k]||s[k]===sel[k]));
+  const on=Object.values(sel).some(Boolean);
+  $('#status').innerHTML=on?`${list.length} of ${songs.length} songs.<button id="clr">Clear shelves</button>`:`${songs.length} songs in the book.`;
+  if(on)$('#clr').onclick=()=>{K.forEach(k=>sel[k]=null);shelves();render()};
+  $('#grid').innerHTML=list.length?list.map(s=>`
+    <button class="song" data-id="${s.id}">
+      <b>${esc(s.title)}</b>${s.dv?`<span class="dv">${esc(s.dv)}</span>`:''}
+      <span class="tags"><span class="tag d">${esc(s.genre)}</span>${s.subject?`<span class="tag">${esc(s.subject)}</span>`:''}<span class="tag">${esc(s.language)}</span></span>
+    </button>`).join(''):`<div class="empty">No song sits on this combination of shelves yet.<br>Add one below, or clear a shelf.</div>`;
+}
+$('#grid').onclick=e=>{const b=e.target.closest('.song');if(b)open(+b.dataset.id)};
+
+function refresh(){
+  document.querySelectorAll('[data-l]').forEach(e=>e.textContent=LABELS[e.dataset.l]);
+  shelves();fillSelects();render();save();
+}
+
+/* ---------- dialog ---------- */
+let cur=null;
+function open(id){
+  cur=songs.find(s=>s.id===id);
+  $('#dt').textContent=cur.title;
+  $('#dtags').innerHTML=`<span class="tag d">${esc(cur.genre)}</span>${cur.subject?`<span class="tag">${esc(cur.subject)}</span>`:''}<span class="tag">${esc(cur.language)}</span>`;
+  $('#dly').textContent=cur.lyrics;
+  $('#dlg').showModal();
+}
+$('#cl').onclick=()=>$('#dlg').close();
+$('#dlg').onclick=e=>{if(e.target===e.currentTarget)e.currentTarget.close()};
+$('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(cur.lyrics);toast('Lyrics copied')}catch{toast('Copy was blocked by the browser')}};
+function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),2200)}
+
+/* ---------- search ---------- */
+$('#q').oninput=e=>{
+  const v=e.target.value.trim().toLowerCase(),h=$('#hits');
+  if(!v){h.hidden=true;return}
+  const r=songs.filter(s=>[s.title,s.dv,s.subject,s.genre,s.language].join(' ').toLowerCase().includes(v)).slice(0,5);
+  h.hidden=false;
+  h.innerHTML=r.length?r.map(s=>`<button data-id="${s.id}">${esc(s.title)}<span>${esc(s.genre)}, ${esc(s.language)}</span></button>`).join(''):`<button disabled>Nothing found. <span>Try adding it below.</span></button>`;
+};
+$('#hits').onclick=e=>{const b=e.target.closest('button[data-id]');if(b){open(+b.dataset.id);$('#hits').hidden=true}};
+document.addEventListener('click',e=>{if(!e.target.closest('.finder'))$('#hits').hidden=true});
+
+/* ---------- add song ---------- */
+$('#f').onsubmit=e=>{
+  e.preventDefault();
+  songs.unshift({id:Date.now(),title:$('#t').value.trim(),dv:'',lyrics:$('#ly').value.trim(),
+    genre:$('#sg').value,subject:$('#ss').value,language:$('#sl').value});
+  e.target.reset();$('#fnote').textContent='';refresh();toast('Song saved');
+  $('#browse').scrollIntoView({behavior:'smooth'});
+};
+$('#find').onclick=()=>{
+  /* wire up: const r=await fetch('/api/scrape',{method:'POST',body:JSON.stringify({query:$('#t').value})}) */
+  $('#fnote').textContent=$('#t').value?'The scraper is not connected in this preview. Connect POST /api/scrape.':'Enter a title first.';
+};
+refresh();
+</script>
+</body>
+</html>
