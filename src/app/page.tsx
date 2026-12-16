@@ -1,6 +1,8 @@
 import { prisma } from '@/lib/prisma';
 import { HomeClient } from '@/components/HomeClient';
 
+export const dynamic = 'force-dynamic';
+
 interface Category {
   id: string;
   name: string;

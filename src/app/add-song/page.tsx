@@ -1,6 +1,8 @@
 import { prisma } from '@/lib/prisma';
 import { AddSongClient } from '@/components/AddSongClient';
 
+export const dynamic = 'force-dynamic';
+
 interface Category {
   id: string;
   name: string;
