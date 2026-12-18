@@ -1,3 +1,4 @@
+import { connection } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { AddSongClient } from '@/components/AddSongClient';
 
@@ -19,6 +20,7 @@ async function getCategories() {
 }
 
 export default async function AddSongPage() {
+  await connection();
   const { genres, deities, languages } = await getCategories();
 
   return <AddSongClient genres={genres} deities={deities} languages={languages} />;
