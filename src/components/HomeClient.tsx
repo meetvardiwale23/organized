@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import { SongDialog } from '@/components/SongDialog';
 import { Toaster } from '@/components/Toaster';
 import { AddSongClient } from './AddSongClient';
@@ -61,6 +62,7 @@ function extractLanguages(categories: CategoryWithSongs[]): string[] {
 }
 
 export function HomeClient({ genres, songs, deities: deitiesProp, languages: languagesProp }: HomeClientProps) {
+  const router = useRouter();
   const [activeGenre, setActiveGenre] = useState<string | null>(null);
   const [activeDeity, setActiveDeity] = useState<string | null>(null);
   const [activeLanguage, setActiveLanguage] = useState<string | null>(null);
@@ -70,6 +72,11 @@ export function HomeClient({ genres, songs, deities: deitiesProp, languages: lan
   const [searchHits, setSearchHits] = useState<{ song: Song; index: number }[]>([]);
   const hitsRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+
+  const handleSongUpdated = useCallback(() => {
+    // Refresh the page to get fresh data from server
+    router.refresh();
+  }, [router]);
 
   // Use props for deities and languages (or extract from genres if not provided)
   const deities = deitiesProp.length > 0 ? deitiesProp.map(d => d.name) : extractDeities(genres);
@@ -103,6 +110,7 @@ export function HomeClient({ genres, songs, deities: deitiesProp, languages: lan
 
     const filtered = filteredSongs.slice(0, 5);
     setSearchHits(filtered.map((song, i) => ({ song, index: i })));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchTerm, filteredSongs]);
 
   // Close search hits when clicking outside
@@ -425,6 +433,7 @@ export function HomeClient({ genres, songs, deities: deitiesProp, languages: lan
           genres={genres}
           deities={deitiesProp}
           languages={languagesProp}
+          onSongAdded={handleSongUpdated}
         />
 
         {/* Roadmap Section */}
@@ -474,6 +483,7 @@ export function HomeClient({ genres, songs, deities: deitiesProp, languages: lan
           song={selectedSong}
           isOpen={dialogOpen}
           onClose={() => setDialogOpen(false)}
+          onSongUpdated={handleSongUpdated}
         />
       )}
 

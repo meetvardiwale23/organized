@@ -535,6 +535,56 @@
     margin-top:22px;
     flex-shrink: 0;
   }
+
+  /* Edit form styles */
+  .edit-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin-top: 16px;
+  }
+  .edit-form label {
+    display: block;
+    font: 600 14px 'Hanken Grotesk',system-ui,sans-serif;
+  }
+  .edit-form label input,
+  .edit-form label textarea {
+    display: block;
+    width: 100%;
+    margin-top: 5px;
+    padding: 10px 12px;
+    background: #fff6d4;
+    border: 0;
+    border-bottom: 2.5px solid var(--ink);
+    border-radius: 3px 3px 0 0;
+    font: 400 17px 'Fraunces',Georgia,serif;
+  }
+  .edit-form textarea {
+    min-height: 200px;
+    resize: vertical;
+    line-height: 1.7;
+  }
+  .edit-form .error {
+    color: #c00;
+    font: italic 400 15px 'Fraunces',Georgia,serif;
+    margin: 0;
+  }
+
+  /* Delete confirm styles */
+  .delete-confirm {
+    text-align: center;
+    padding: 20px 0;
+  }
+  .delete-confirm p {
+    font: 400 18px/1.5 'Fraunces',Georgia,serif;
+    margin-bottom: 8px;
+  }
+  .delete-confirm .warning {
+    color: #c00;
+    font: italic 400 15px 'Fraunces',Georgia,serif;
+    margin-bottom: 24px;
+  }
+
   .toast{
     position:fixed;
     bottom:24px;

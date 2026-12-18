@@ -22,9 +22,10 @@ interface AddSongClientProps {
   genres: CategoryWithSongs[];
   deities: Category[];
   languages: Category[];
+  onSongAdded?: () => void;
 }
 
-export function AddSongClient({ genres, deities, languages }: AddSongClientProps) {
+export function AddSongClient({ genres, deities, languages, onSongAdded }: AddSongClientProps) {
   const router = useRouter();
 
   const [title, setTitle] = useState('');
@@ -71,7 +72,14 @@ export function AddSongClient({ genres, deities, languages }: AddSongClientProps
         setDeityId('');
         setLanguageId('');
         setNote('');
-        router.push('/');
+
+        // Notify parent component to refresh songs
+        if (onSongAdded) {
+          onSongAdded();
+        }
+
+        // Navigate to home and refresh
+        router.push('/?refresh=' + Date.now());
       } else {
         const error = await response.json();
         throw new Error(error.details || 'Failed to add song');
