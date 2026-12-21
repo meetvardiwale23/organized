@@ -1,3 +1,4 @@
+import { connection } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { HomeClient } from '@/components/HomeClient';
 
@@ -93,6 +94,7 @@ function addSongCounts(categories: CategoryWithSongs[], songCounts: Map<string, 
 }
 
 export default async function HomePage() {
+  await connection();
   const { genres, deities, languages } = await getCategories();
   const songs = await getSongs();
 
