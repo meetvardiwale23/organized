@@ -40,9 +40,17 @@ export async function PUT(
     const body = await request.json();
     const { title, lyrics, genreId, deityId, languageId } = body;
 
+    const data: any = {};
+    if (title !== undefined) data.title = title;
+    if (lyrics !== undefined) data.lyrics = lyrics;
+    // Only include relations if provided (null is valid for optional relations)
+    if ('genreId' in body && body.genreId !== undefined) data.genreId = body.genreId;
+    if ('deityId' in body && body.deityId !== undefined) data.deityId = body.deityId;
+    if ('languageId' in body && body.languageId !== undefined) data.languageId = body.languageId;
+
     const song = await prisma.song.update({
       where: { id },
-      data: { title, lyrics, genreId, deityId, languageId },
+      data,
       include: { genre: true, deity: true, language: true },
     });
 

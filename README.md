@@ -199,7 +199,7 @@ npm run dev
 - **Live Production URL:** https://organized-k8tp.vercel.app
 - **Automatic Deployments:** The `organized-k8tp` Vercel project is connected to `meetvardiwale23/organized` on GitHub. Every push to `master` automatically triggers a new production build and deployment.
 - **Database:** Connected to **Prisma Postgres** (`DATABASE_URL` injected in Vercel environment variables).
-- **Build Command (`vercel.json`):** `npx prisma generate && npx prisma db push --accept-data-loss && npm run db:seed && npm run build`
+- **Build Command (`vercel.json`):** `npm run build` (prisma generate is handled in package.json postinstall)
 
 ### Development
 
