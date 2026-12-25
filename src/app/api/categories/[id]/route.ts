@@ -43,10 +43,24 @@ export async function PUT(
       return NextResponse.json({ error: 'Invalid type' }, { status: 400 });
     }
 
+    const trimmedName = name !== undefined ? name.trim() : undefined;
+    if (trimmedName !== undefined && !trimmedName) {
+      return NextResponse.json({ error: 'Name cannot be empty' }, { status: 400 });
+    }
+
+    if (trimmedName !== undefined) {
+      const existing = await prisma.category.findUnique({
+        where: { name: trimmedName },
+      });
+      if (existing && existing.id !== id) {
+        return NextResponse.json({ error: `"${trimmedName}" already exists` }, { status: 409 });
+      }
+    }
+
     const category = await prisma.category.update({
       where: { id },
       data: {
-        ...(name !== undefined && { name }),
+        ...(trimmedName !== undefined && { name: trimmedName }),
         ...(type !== undefined && { type }),
         ...(parentId !== undefined && { parentId }),
       },

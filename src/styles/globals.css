@@ -542,12 +542,17 @@
     flex-direction: column;
     gap: 16px;
     margin-top: 16px;
+    padding: 0;
+    box-shadow: none;
+    background: none;
+    border-radius: 0;
   }
   .edit-form label {
     display: block;
     font: 600 14px 'Hanken Grotesk',system-ui,sans-serif;
   }
   .edit-form label input,
+  .edit-form label select,
   .edit-form label textarea {
     display: block;
     width: 100%;
@@ -558,6 +563,96 @@
     border-bottom: 2.5px solid var(--ink);
     border-radius: 3px 3px 0 0;
     font: 400 17px 'Fraunces',Georgia,serif;
+  }
+  .edit-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+  @media (max-width: 600px) {
+    .edit-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+  .chip-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .chip-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .chip-act {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 1px solid var(--yellow);
+    background: var(--red);
+    color: var(--yellow);
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .chip-act:hover {
+    background: var(--yellow);
+    color: var(--ink);
+  }
+  .chip-act.del:hover {
+    background: #ff4d4d;
+    border-color: #ff4d4d;
+    color: #fff;
+  }
+  .chip-edit-form {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0;
+    box-shadow: none;
+    background: none;
+    border-radius: 0;
+  }
+  .chip-edit-form input {
+    width: 110px;
+    padding: 4px 10px;
+    border: 1.5px solid var(--yellow);
+    border-radius: 999px;
+    background: var(--red);
+    color: var(--yellow);
+    font: 600 13px 'Hanken Grotesk',system-ui,sans-serif;
+  }
+  .chip-edit-form button {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 1px solid var(--yellow);
+    background: var(--red-lift);
+    color: var(--yellow);
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .newin-row {
+    display: flex;
+    gap: 6px;
+    margin-top: 6px;
+    align-items: center;
+  }
+  .newin-row .newin {
+    margin-top: 0;
+    flex: 1;
+  }
+  .newin-btn {
+    padding: 8px 12px;
+    border: 1.5px solid var(--ink);
+    border-radius: 6px;
+    background: var(--ink);
+    color: var(--paper);
+    font: 600 13px 'Hanken Grotesk',system-ui,sans-serif;
+    cursor: pointer;
   }
   .edit-form textarea {
     min-height: 200px;

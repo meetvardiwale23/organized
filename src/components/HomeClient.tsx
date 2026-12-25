@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { SongDialog } from '@/components/SongDialog';
+import { SongDialog, type Song, type SimpleCategory } from '@/components/SongDialog';
 import { Toaster } from '@/components/Toaster';
 import { AddSongClient } from './AddSongClient';
 
@@ -21,23 +21,6 @@ interface CategoryWithSongs extends Category {
   children?: CategoryWithSongs[];
 }
 
-interface SimpleCategory {
-  id: string;
-  name: string;
-  type: string;
-}
-
-interface Song {
-  id: string;
-  title: string;
-  dv?: string;
-  lyrics: string;
-  genre: string;
-  subject?: string | null;
-  language: string;
-  createdAt: Date;
-}
-
 interface HomeClientProps {
   genres: CategoryWithSongs[];
   songs: Song[];
@@ -45,80 +28,246 @@ interface HomeClientProps {
   languages: SimpleCategory[];
 }
 
-// Helper to recursively extract deities from genres
-function extractDeities(categories: CategoryWithSongs[]): string[] {
-  return Array.from(new Set(
-    categories.flatMap(g => g.children?.map(d => d.name) || [])
-  ));
+type CategoryType = 'GENRE' | 'DEITY' | 'LANGUAGE';
+
+function notifyToast(msg: string) {
+  if (typeof window !== 'undefined' && (window as unknown as { showToast?: (m: string) => void }).showToast) {
+    (window as unknown as { showToast: (m: string) => void }).showToast(msg);
+  }
 }
 
-// Helper to recursively extract languages from genres
-function extractLanguages(categories: CategoryWithSongs[]): string[] {
-  return Array.from(new Set(
-    categories.flatMap(g =>
-      g.children?.flatMap(d => d.children?.map(l => l.name) || []) || []
-    )
-  ));
-}
-
-export function HomeClient({ genres, songs, deities: deitiesProp, languages: languagesProp }: HomeClientProps) {
+export function HomeClient({
+  genres,
+  songs,
+  deities: deitiesProp,
+  languages: languagesProp,
+}: HomeClientProps) {
   const router = useRouter();
+
+  const [prevGenres, setPrevGenres] = useState(genres);
+  const [prevDeities, setPrevDeities] = useState(deitiesProp);
+  const [prevLanguages, setPrevLanguages] = useState(languagesProp);
+  const [prevSongs, setPrevSongs] = useState(songs);
+
+  const [genresState, setGenresState] = useState<CategoryWithSongs[]>(genres);
+  const [deitiesState, setDeitiesState] = useState<SimpleCategory[]>(deitiesProp);
+  const [languagesState, setLanguagesState] = useState<SimpleCategory[]>(languagesProp);
+  const [songsState, setSongsState] = useState<Song[]>(songs);
+
+  if (genres !== prevGenres) {
+    setPrevGenres(genres);
+    setGenresState(genres);
+  }
+  if (deitiesProp !== prevDeities) {
+    setPrevDeities(deitiesProp);
+    setDeitiesState(deitiesProp);
+  }
+  if (languagesProp !== prevLanguages) {
+    setPrevLanguages(languagesProp);
+    setLanguagesState(languagesProp);
+  }
+  if (songs !== prevSongs) {
+    setPrevSongs(songs);
+    setSongsState(songs);
+  }
+
   const [activeGenre, setActiveGenre] = useState<string | null>(null);
   const [activeDeity, setActiveDeity] = useState<string | null>(null);
   const [activeLanguage, setActiveLanguage] = useState<string | null>(null);
   const [selectedSong, setSelectedSong] = useState<Song | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
-  const [searchHits, setSearchHits] = useState<{ song: Song; index: number }[]>([]);
+  const [searchDropdownOpen, setSearchDropdownOpen] = useState(false);
   const hitsRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  const handleSongUpdated = useCallback(() => {
-    // Refresh the page to get fresh data from server
+  // Shelf management state (edit/delete categories)
+  const [managingShelf, setManagingShelf] = useState<CategoryType | null>(null);
+  const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
+  const [editingCategoryName, setEditingCategoryName] = useState('');
+  const [busyCategoryId, setBusyCategoryId] = useState<string | null>(null);
+  const [addingShelf, setAddingShelf] = useState<CategoryType | null>(null);
+
+  const handleSongAdded = useCallback((newSong: Song) => {
+    setSongsState(prev => [newSong, ...prev]);
     router.refresh();
   }, [router]);
 
-  // Use props for deities and languages (or extract from genres if not provided)
-  const deities = deitiesProp.length > 0 ? deitiesProp.map(d => d.name) : extractDeities(genres);
-  const languages = languagesProp.length > 0 ? languagesProp.map(l => l.name) : extractLanguages(genres);
+  const handleSongUpdated = useCallback((updatedSong: Song) => {
+    setSongsState(prev => prev.map(s => (s.id === updatedSong.id ? updatedSong : s)));
+    setSelectedSong(updatedSong);
+    router.refresh();
+  }, [router]);
 
-  // Convert to Category type for shelf rendering (adding type field)
-  const deityCategories: Category[] = deities.map(name => ({ id: `deity-${name}`, name, type: 'DEITY' }));
-  const languageCategories: Category[] = languages.map(name => ({ id: `lang-${name}`, name, type: 'LANGUAGE' }));
+  const handleSongDeleted = useCallback((songId: string) => {
+    setSongsState(prev => prev.filter(s => s.id !== songId));
+    setSelectedSong(null);
+    router.refresh();
+  }, [router]);
 
-  // Filtered songs based on selections and search
-  const getFilteredSongs = useCallback(() => {
-    return songs.filter(song => {
-      const matchesFilter = (!activeGenre || song.genre === activeGenre) &&
-                     (!activeDeity || song.subject === activeDeity) &&
-                     (!activeLanguage || song.language === activeLanguage);
-      const matchesSearch = !searchTerm ||
-        [song.title, song.dv, song.subject, song.genre, song.language]
-          .some(field => field?.toLowerCase().includes(searchTerm.toLowerCase()));
-      return matchesFilter && matchesSearch;
-    });
-  }, [activeGenre, activeDeity, activeLanguage, searchTerm]);
+  const handleCategoryAdded = useCallback((cat: Category) => {
+    const sortByName = <T extends { name: string }>(arr: T[]) =>
+      [...arr, cat as unknown as T].sort((a, b) => a.name.localeCompare(b.name));
 
-  const filteredSongs = useMemo(() => getFilteredSongs(), [getFilteredSongs]);
+    if (cat.type === 'GENRE') {
+      setGenresState(prev => (prev.some(g => g.id === cat.id) ? prev : sortByName(prev)));
+    } else if (cat.type === 'DEITY') {
+      setDeitiesState(prev => (prev.some(d => d.id === cat.id) ? prev : sortByName(prev)));
+    } else if (cat.type === 'LANGUAGE') {
+      setLanguagesState(prev => (prev.some(l => l.id === cat.id) ? prev : sortByName(prev)));
+    }
+  }, []);
 
-  // Handle search input changes
-  useEffect(() => {
-    if (!searchTerm.trim()) {
-      setSearchHits([]);
+  const handleAddCategory = async (type: CategoryType, rawValue: string, inputEl: HTMLInputElement) => {
+    const value = rawValue.trim();
+    if (!value || addingShelf === type) return;
+
+    setAddingShelf(type);
+    try {
+      const response = await fetch('/api/categories', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: value, type }),
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to add category');
+      }
+
+      handleCategoryAdded(data);
+      inputEl.value = '';
+      notifyToast(`Added "${data.name}"!`);
+      router.refresh();
+    } catch (error: unknown) {
+      notifyToast(error instanceof Error ? error.message : 'Failed to add category');
+    } finally {
+      setAddingShelf(null);
+    }
+  };
+
+  const handleRenameCategory = async (cat: SimpleCategory, type: CategoryType) => {
+    const trimmed = editingCategoryName.trim();
+    if (!trimmed) {
+      notifyToast('Name cannot be empty.');
+      return;
+    }
+    if (trimmed === cat.name) {
+      setEditingCategoryId(null);
       return;
     }
 
-    const filtered = filteredSongs.slice(0, 5);
-    setSearchHits(filtered.map((song, i) => ({ song, index: i })));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchTerm, filteredSongs]);
+    setBusyCategoryId(cat.id);
+    try {
+      const response = await fetch(`/api/categories/${cat.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: trimmed }),
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to rename');
+      }
+
+      const oldName = cat.name;
+      const newName = data.name as string;
+
+      if (type === 'GENRE') {
+        setGenresState(prev =>
+          prev.map(g => (g.id === cat.id ? { ...g, name: newName } : g)).sort((a, b) => a.name.localeCompare(b.name))
+        );
+        setSongsState(prev => prev.map(s => (s.genre === oldName ? { ...s, genre: newName } : s)));
+        if (activeGenre === oldName) setActiveGenre(newName);
+      } else if (type === 'DEITY') {
+        setDeitiesState(prev =>
+          prev.map(d => (d.id === cat.id ? { ...d, name: newName } : d)).sort((a, b) => a.name.localeCompare(b.name))
+        );
+        setSongsState(prev => prev.map(s => (s.subject === oldName ? { ...s, subject: newName } : s)));
+        if (activeDeity === oldName) setActiveDeity(newName);
+      } else if (type === 'LANGUAGE') {
+        setLanguagesState(prev =>
+          prev.map(l => (l.id === cat.id ? { ...l, name: newName } : l)).sort((a, b) => a.name.localeCompare(b.name))
+        );
+        setSongsState(prev => prev.map(s => (s.language === oldName ? { ...s, language: newName } : s)));
+        if (activeLanguage === oldName) setActiveLanguage(newName);
+      }
+
+      setEditingCategoryId(null);
+      notifyToast(`Renamed to "${newName}"!`);
+      router.refresh();
+    } catch (error: unknown) {
+      notifyToast(error instanceof Error ? error.message : 'Failed to rename');
+    } finally {
+      setBusyCategoryId(null);
+    }
+  };
+
+  const handleDeleteCategory = async (cat: SimpleCategory, type: CategoryType) => {
+    setBusyCategoryId(cat.id);
+    try {
+      const response = await fetch(`/api/categories/${cat.id}`, {
+        method: 'DELETE',
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to delete');
+      }
+
+      if (type === 'GENRE') {
+        setGenresState(prev => prev.filter(g => g.id !== cat.id));
+        if (activeGenre === cat.name) setActiveGenre(null);
+      } else if (type === 'DEITY') {
+        setDeitiesState(prev => prev.filter(d => d.id !== cat.id));
+        if (activeDeity === cat.name) setActiveDeity(null);
+      } else if (type === 'LANGUAGE') {
+        setLanguagesState(prev => prev.filter(l => l.id !== cat.id));
+        if (activeLanguage === cat.name) setActiveLanguage(null);
+      }
+
+      if (editingCategoryId === cat.id) setEditingCategoryId(null);
+      notifyToast(`Removed "${cat.name}"!`);
+      router.refresh();
+    } catch (error: unknown) {
+      notifyToast(error instanceof Error ? error.message : 'Failed to delete');
+    } finally {
+      setBusyCategoryId(null);
+    }
+  };
+
+  // Filtered songs based on selections and search
+  const filteredSongs = useMemo(() => {
+    return songsState.filter(song => {
+      const matchesFilter =
+        (!activeGenre || song.genre === activeGenre) &&
+        (!activeDeity || song.subject === activeDeity) &&
+        (!activeLanguage || song.language === activeLanguage);
+      const matchesSearch =
+        !searchTerm ||
+        [song.title, song.dv, song.subject, song.genre, song.language].some(field =>
+          field?.toLowerCase().includes(searchTerm.toLowerCase())
+        );
+      return matchesFilter && matchesSearch;
+    });
+  }, [songsState, activeGenre, activeDeity, activeLanguage, searchTerm]);
+
+  // Derive search hits from filteredSongs
+  const searchHits = useMemo(() => {
+    if (!searchTerm.trim() || !searchDropdownOpen) return [];
+    return filteredSongs.slice(0, 5).map((song, i) => ({ song, index: i }));
+  }, [searchTerm, searchDropdownOpen, filteredSongs]);
 
   // Close search hits when clicking outside
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (hitsRef.current && !hitsRef.current.contains(e.target as Node) &&
-          searchInputRef.current && !searchInputRef.current.contains(e.target as Node)) {
-        setSearchHits([]);
+      if (
+        hitsRef.current &&
+        !hitsRef.current.contains(e.target as Node) &&
+        searchInputRef.current &&
+        !searchInputRef.current.contains(e.target as Node)
+      ) {
+        setSearchDropdownOpen(false);
       }
     };
     document.addEventListener('click', handleClickOutside);
@@ -135,17 +284,154 @@ export function HomeClient({ genres, songs, deities: deitiesProp, languages: lan
     setActiveDeity(null);
     setActiveLanguage(null);
     setSearchTerm('');
-    setSearchHits([]);
+    setSearchDropdownOpen(false);
   };
 
   const handleSearchHitClick = (songId: string) => {
-    const song = songs.find(s => s.id === songId);
+    const song = songsState.find(s => s.id === songId);
     if (song) {
       setSelectedSong(song);
       setDialogOpen(true);
-      setSearchHits([]);
+      setSearchDropdownOpen(false);
       setSearchTerm('');
     }
+  };
+
+  const renderShelf = (
+    title: string,
+    type: CategoryType,
+    dataAttr: string,
+    items: SimpleCategory[],
+    activeValue: string | null,
+    setActiveValue: (val: string | null) => void
+  ) => {
+    const isManaging = managingShelf === type;
+
+    return (
+      <div className="shelf">
+        <h3>
+          <span>{title}</span>
+          <button
+            className="ren"
+            type="button"
+            title={isManaging ? `Done managing ${title}` : `Edit or remove ${title} items`}
+            onClick={() => {
+              setManagingShelf(isManaging ? null : type);
+              setEditingCategoryId(null);
+            }}
+          >
+            {isManaging ? 'Done' : 'Manage'}
+          </button>
+        </h3>
+        <div className="chips">
+          <button
+            className="chip"
+            type="button"
+            data-k={dataAttr}
+            data-n=""
+            aria-pressed={activeValue === null}
+            onClick={() => setActiveValue(null)}
+          >
+            All
+          </button>
+          {items.map(item => {
+            const isEditingThis = editingCategoryId === item.id;
+            const isBusy = busyCategoryId === item.id;
+
+            if (isManaging && isEditingThis) {
+              return (
+                <form
+                  key={item.id}
+                  className="chip-edit-form"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    handleRenameCategory(item, type);
+                  }}
+                >
+                  <input
+                    autoFocus
+                    maxLength={40}
+                    value={editingCategoryName}
+                    disabled={isBusy}
+                    onChange={(e) => setEditingCategoryName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') setEditingCategoryId(null);
+                    }}
+                  />
+                  <button type="submit" disabled={isBusy} title="Save">
+                    ✓
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    title="Cancel"
+                    onClick={() => setEditingCategoryId(null)}
+                  >
+                    ✕
+                  </button>
+                </form>
+              );
+            }
+
+            return (
+              <span key={item.id} className="chip-wrap">
+                <button
+                  className="chip"
+                  type="button"
+                  data-k={dataAttr}
+                  data-n={item.name}
+                  aria-pressed={activeValue === item.name}
+                  onClick={() => setActiveValue(item.name)}
+                >
+                  {item.name}
+                </button>
+                {isManaging && (
+                  <span className="chip-actions">
+                    <button
+                      type="button"
+                      className="chip-act"
+                      title={`Rename ${item.name}`}
+                      disabled={isBusy}
+                      onClick={() => {
+                        setEditingCategoryId(item.id);
+                        setEditingCategoryName(item.name);
+                      }}
+                    >
+                      ✎
+                    </button>
+                    <button
+                      type="button"
+                      className="chip-act del"
+                      title={`Remove ${item.name}`}
+                      disabled={isBusy}
+                      onClick={() => handleDeleteCategory(item, type)}
+                    >
+                      ×
+                    </button>
+                  </span>
+                )}
+              </span>
+            );
+          })}
+          <form
+            className="adder"
+            data-k={dataAttr}
+            onSubmit={(e: React.FormEvent<HTMLFormElement>) => {
+              e.preventDefault();
+              const input = e.currentTarget.querySelector('input') as HTMLInputElement;
+              handleAddCategory(type, input.value, input);
+            }}
+          >
+            <input
+              placeholder={addingShelf === type ? 'Adding…' : '+ Add new'}
+              aria-label={`Add to ${title}`}
+              maxLength={40}
+              disabled={addingShelf === type}
+            />
+          </form>
+        </div>
+      </div>
+    );
   };
 
   return (
@@ -160,7 +446,7 @@ export function HomeClient({ genres, songs, deities: deitiesProp, languages: lan
           <nav aria-label="Main">
             <a href="#browse">Browse</a>
             <a href="#add">Add a song</a>
-            <a href="#path">What's next</a>
+            <a href="#path">What&apos;s next</a>
           </nav>
         </div>
       </header>
@@ -178,7 +464,9 @@ export function HomeClient({ genres, songs, deities: deitiesProp, languages: lan
                 every verse.
               </h1>
               <p className="deva">अभंग, भजन, भावगीत &mdash; सगळं एका ठिकाणी</p>
-              <p className="lede">Keep any kind of song in order: by genre, by subject, by language. Start with devotional music, then add whatever your collection needs.</p>
+              <p className="lede">
+                Keep any kind of song in order: by genre, by subject, by language. Start with devotional music, then add whatever your collection needs.
+              </p>
               <div className="finder">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" xmlns="http://www.w3.org/2000/svg">
                   <circle cx="10.5" cy="10.5" r="6.5" />
@@ -191,7 +479,10 @@ export function HomeClient({ genres, songs, deities: deitiesProp, languages: lan
                   aria-label="Search songs"
                   autoComplete="off"
                   value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
+                  onChange={(e) => {
+                    setSearchTerm(e.target.value);
+                    setSearchDropdownOpen(true);
+                  }}
                 />
                 <div
                   ref={hitsRef}
@@ -250,147 +541,21 @@ export function HomeClient({ genres, songs, deities: deitiesProp, languages: lan
               <span className="deva">शोधा</span>
             </h2>
             <p className="intro">
-              Choose any combination. Each shelf narrows the songs below. Type in the dashed box at the end of a shelf to add your own, and use Rename to call a shelf something else.
+              Choose any combination. Each shelf narrows the songs below. Type in the dashed box at the end of a shelf to add your own, and use Manage to rename or remove items.
             </p>
 
             {/* Shelves */}
             <div className="shelves" id="shelves">
-              {/* Genre Shelf */}
-              <div className="shelf">
-                <h3>
-                  <span>Genre</span>
-                  <button className="ren" type="button" title="Rename this shelf">Rename</button>
-                </h3>
-                <div className="chips">
-                  <button
-                    className="chip"
-                    type="button"
-                    data-k="genre"
-                    data-n=""
-                    aria-pressed={activeGenre === null}
-                    onClick={() => setActiveGenre(null)}
-                  >
-                    All
-                  </button>
-                  {genres.map(genre => (
-                    <button
-                      key={genre.id}
-                      className="chip"
-                      type="button"
-                      data-k="genre"
-                      data-n={genre.name}
-                      aria-pressed={activeGenre === genre.name}
-                      onClick={() => setActiveGenre(genre.name)}
-                    >
-                      {genre.name}
-                    </button>
-                  ))}
-                  <form className="adder" data-k="genre" onSubmit={(e: React.FormEvent<HTMLFormElement>) => {
-                    e.preventDefault();
-                    const input = e.currentTarget.querySelector('input') as HTMLInputElement;
-                    const value = input.value.trim();
-                    if (value) {
-                      // Add new genre logic would go here
-                      input.value = '';
-                    }
-                  }}>
-                    <input placeholder="+ Add new" aria-label="Add to Genre" maxLength={40} />
-                  </form>
-                </div>
-              </div>
-
-              {/* Subject Shelf */}
-              <div className="shelf">
-                <h3>
-                  <span>Subject</span>
-                  <button className="ren" type="button" title="Rename this shelf">Rename</button>
-                </h3>
-                <div className="chips">
-                  <button
-                    className="chip"
-                    type="button"
-                    data-k="subject"
-                    data-n=""
-                    aria-pressed={activeDeity === null}
-                    onClick={() => setActiveDeity(null)}
-                  >
-                    All
-                  </button>
-                  {deities.map(deity => (
-                    <button
-                      key={deity}
-                      className="chip"
-                      type="button"
-                      data-k="subject"
-                      data-n={deity}
-                      aria-pressed={activeDeity === deity}
-                      onClick={() => setActiveDeity(deity)}
-                    >
-                      {deity}
-                    </button>
-                  ))}
-                  <form className="adder" data-k="subject" onSubmit={(e: React.FormEvent<HTMLFormElement>) => {
-                    e.preventDefault();
-                    const input = e.currentTarget.querySelector('input') as HTMLInputElement;
-                    const value = input.value.trim();
-                    if (value) {
-                      input.value = '';
-                    }
-                  }}>
-                    <input placeholder="+ Add new" aria-label="Add to Subject" maxLength={40} />
-                  </form>
-                </div>
-              </div>
-
-              {/* Language Shelf */}
-              <div className="shelf">
-                <h3>
-                  <span>Language</span>
-                  <button className="ren" type="button" title="Rename this shelf">Rename</button>
-                </h3>
-                <div className="chips">
-                  <button
-                    className="chip"
-                    type="button"
-                    data-k="language"
-                    data-n=""
-                    aria-pressed={activeLanguage === null}
-                    onClick={() => setActiveLanguage(null)}
-                  >
-                    All
-                  </button>
-                  {languages.map(language => (
-                    <button
-                      key={language}
-                      className="chip"
-                      type="button"
-                      data-k="language"
-                      data-n={language}
-                      aria-pressed={activeLanguage === language}
-                      onClick={() => setActiveLanguage(language)}
-                    >
-                      {language}
-                    </button>
-                  ))}
-                  <form className="adder" data-k="language" onSubmit={(e: React.FormEvent<HTMLFormElement>) => {
-                    e.preventDefault();
-                    const input = e.currentTarget.querySelector('input') as HTMLInputElement;
-                    const value = input.value.trim();
-                    if (value) {
-                      input.value = '';
-                    }
-                  }}>
-                    <input placeholder="+ Add new" aria-label="Add to Language" maxLength={40} />
-                  </form>
-                </div>
-              </div>
+              {renderShelf('Genre', 'GENRE', 'genre', genresState, activeGenre, setActiveGenre)}
+              {renderShelf('Subject', 'DEITY', 'subject', deitiesState, activeDeity, setActiveDeity)}
+              {renderShelf('Language', 'LANGUAGE', 'language', languagesState, activeLanguage, setActiveLanguage)}
             </div>
 
             <p className="status" id="status" aria-live="polite">
               {activeGenre || activeDeity || activeLanguage
-                ? `${filteredSongs.length} of ${songs.length} songs.`
-                : `${songs.length} songs in the book.`}
-              {activeGenre || activeDeity || activeLanguage && (
+                ? `${filteredSongs.length} of ${songsState.length} songs.`
+                : `${songsState.length} songs in the book.`}
+              {(activeGenre || activeDeity || activeLanguage) && (
                 <>
                   {' '}
                   <button id="clr" onClick={handleClearShelves}>Clear shelves</button>
@@ -401,7 +566,7 @@ export function HomeClient({ genres, songs, deities: deitiesProp, languages: lan
             {/* Song Grid */}
             <div className="grid" id="grid">
               {filteredSongs.length > 0 ? (
-                filteredSongs.map((song, index) => (
+                filteredSongs.map((song) => (
                   <button
                     key={song.id}
                     className="song"
@@ -430,10 +595,11 @@ export function HomeClient({ genres, songs, deities: deitiesProp, languages: lan
 
         {/* Add Song Section */}
         <AddSongClient
-          genres={genres}
-          deities={deitiesProp}
-          languages={languagesProp}
-          onSongAdded={handleSongUpdated}
+          genres={genresState}
+          deities={deitiesState}
+          languages={languagesState}
+          onSongAdded={handleSongAdded}
+          onCategoryAdded={handleCategoryAdded}
         />
 
         {/* Roadmap Section */}
@@ -480,10 +646,15 @@ export function HomeClient({ genres, songs, deities: deitiesProp, languages: lan
       {/* Dialog */}
       {selectedSong && dialogOpen && (
         <SongDialog
+          key={`${selectedSong.id}-${dialogOpen}`}
           song={selectedSong}
           isOpen={dialogOpen}
           onClose={() => setDialogOpen(false)}
+          genres={genresState}
+          deities={deitiesState}
+          languages={languagesState}
           onSongUpdated={handleSongUpdated}
+          onSongDeleted={handleSongDeleted}
         />
       )}
 

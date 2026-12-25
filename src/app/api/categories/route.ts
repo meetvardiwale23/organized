@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { Category } from '@prisma/client';
-
-type CategoryWithChildren = Category & { children: Category[] };
+import { Prisma } from '@prisma/client';
 
 // GET /api/categories - Get all categories (flat list)
 export async function GET(request: NextRequest) {
@@ -11,25 +9,24 @@ export async function GET(request: NextRequest) {
     const type = url.searchParams.get('type');
     const name = url.searchParams.get('name');
 
-    let query: any = {
+    const where: Prisma.CategoryWhereInput = {};
+    if (type) where.type = type;
+    if (name) where.name = name;
+
+    const categories = await prisma.category.findMany({
+      where,
       orderBy: [{ type: 'asc' }, { name: 'asc' }],
-    };
+      ...(type ? { include: { children: true } } : {}),
+    });
 
-    if (type) {
-      query.where = { ...query.where, type };
-      query.include = { children: true };
-    }
-
-    if (name) {
-      query.where = { ...query.where, name };
-    }
-
-    const categories = await prisma.category.findMany(query);
-
-    return NextResponse.json(type && !name ? categories.map(c => ({
-      ...c,
-      children: (c as any).children || []
-    })) : categories);
+    return NextResponse.json(
+      type && !name
+        ? categories.map(c => ({
+            ...c,
+            children: 'children' in c ? c.children : [],
+          }))
+        : categories
+    );
   } catch (error) {
     console.error('Error fetching categories:', error);
     return NextResponse.json({ error: 'Failed to fetch categories' }, { status: 500 });
@@ -42,7 +39,8 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { name, type, parentId } = body as { name: string; type: string; parentId?: string };
 
-    if (!name || !type) {
+    const trimmedName = typeof name === 'string' ? name.trim() : '';
+    if (!trimmedName || !type) {
       return NextResponse.json({ error: 'Name and type are required' }, { status: 400 });
     }
 
@@ -51,8 +49,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid type' }, { status: 400 });
     }
 
+    const existing = await prisma.category.findUnique({
+      where: { name: trimmedName },
+    });
+    if (existing) {
+      return NextResponse.json({ error: `"${trimmedName}" already exists` }, { status: 409 });
+    }
+
     const category = await prisma.category.create({
-      data: { name, type, parentId },
+      data: { name: trimmedName, type, parentId },
     });
 
     return NextResponse.json(category, { status: 201 });
